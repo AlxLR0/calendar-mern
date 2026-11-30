@@ -34,5 +34,18 @@ export const useCalendarEvents = () => {
     return savedEvent
   }
 
-  return { events, loadError, createEvent }
+  const updateEvent = async (id, eventData) => {
+    const savedEvent = await calendarEventRepository.update(id, eventData)
+    setEvents((currentEvents) =>
+      currentEvents.map((event) => (event._id === id ? savedEvent : event)),
+    )
+    return savedEvent
+  }
+
+  const deleteEvent = async (id) => {
+    await calendarEventRepository.delete(id)
+    setEvents((currentEvents) => currentEvents.filter((event) => event._id !== id))
+  }
+
+  return { events, loadError, createEvent, updateEvent, deleteEvent }
 }

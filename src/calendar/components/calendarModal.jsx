@@ -1,6 +1,13 @@
 import { CalendarForm } from './CalendarForm'
 
-export const CalendarModal = ({ dialogRef, onSave }) => (
+export const CalendarModal = ({
+  dialogRef,
+  formKey,
+  initialEvent,
+  onClose,
+  onDelete,
+  onSave,
+}) => (
   <dialog
     aria-describedby="calendar-modal-description"
     aria-labelledby="calendar-modal-title"
@@ -8,6 +15,7 @@ export const CalendarModal = ({ dialogRef, onSave }) => (
     data-theme="light"
     onClose={(event) => {
       event.currentTarget.scrollTop = 0
+      onClose?.()
     }}
     ref={dialogRef}
   >
@@ -21,13 +29,16 @@ export const CalendarModal = ({ dialogRef, onSave }) => (
       </div>
 
       <h2 autoFocus className="text-xl font-semibold tracking-tight text-slate-900 focus:outline-none" id="calendar-modal-title" tabIndex={-1}>
-        Nuevo evento
+        {initialEvent ? 'Editar evento' : 'Nuevo evento'}
       </h2>
       <p className="mt-2 text-sm leading-6 text-slate-500" id="calendar-modal-description">
-        Agrega un título, el horario y las notas de tu evento.
+        {initialEvent
+          ? 'Actualiza los datos del evento o elimínalo si ya no lo necesitas.'
+          : 'Agrega un título, el horario y las notas de tu evento.'}
       </p>
 
       <CalendarForm
+        key={formKey}
         closeAction={(
           <form method="dialog">
             <button className="btn w-full rounded-xl border-slate-200 bg-white px-5 text-sm font-semibold text-slate-600 hover:border-slate-300 hover:bg-slate-50 sm:w-auto">
@@ -35,6 +46,8 @@ export const CalendarModal = ({ dialogRef, onSave }) => (
             </button>
           </form>
         )}
+        initialEvent={initialEvent}
+        onDelete={onDelete}
         onSave={onSave}
       />
     </div>

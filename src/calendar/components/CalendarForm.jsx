@@ -1,7 +1,10 @@
+import { useState } from 'react'
 import { CalendarDatePicker } from './CalendarDatePicker'
 import { useCalendarEventForm } from '../../hooks/useCalendarEventForm'
 
-export const CalendarForm = ({ closeAction, onSave }) => {
+export const CalendarForm = ({ closeAction, initialEvent, onDelete, onSave }) => {
+  const [deleteError, setDeleteError] = useState('')
+  const [deleting, setDeleting] = useState(false)
   const {
     title,
     startDate,
@@ -30,7 +33,25 @@ export const CalendarForm = ({ closeAction, onSave }) => {
     handleEndTimeChange,
     handleNotesChange,
     markFieldTouched,
-  } = useCalendarEventForm(onSave)
+  } = useCalendarEventForm(onSave, initialEvent)
+
+  const handleDelete = async () => {
+    if (!initialEvent || !window.confirm(`¿Eliminar "${initialEvent.title}"? Esta acción no se puede deshacer.`)) {
+      return
+    }
+
+    setDeleteError('')
+    setDeleting(true)
+    try {
+      await onDelete(initialEvent._id)
+    } catch (error) {
+      setDeleteError(
+        error instanceof Error ? `No se pudo eliminar el evento: ${error.message}` : 'No se pudo eliminar el evento.',
+      )
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   return (
     <>
@@ -173,21 +194,31 @@ export const CalendarForm = ({ closeAction, onSave }) => {
           />
         </div>
 
-        {validationMessage && (
+        {(validationMessage || deleteError) && (
           <p
             aria-live="polite"
-            className={`rounded-xl px-3.5 py-3 text-sm ${saveError || invalidDateRange || invalidTimeRange || !startDate || !endDate ? 'bg-rose-50 text-rose-700' : 'bg-indigo-50 text-indigo-700'}`}
+            className={`rounded-xl px-3.5 py-3 text-sm ${deleteError || saveError || invalidDateRange || invalidTimeRange || !startDate || !endDate ? 'bg-rose-50 text-rose-700' : 'bg-indigo-50 text-indigo-700'}`}
             role="status"
           >
-            {validationMessage}
+            {deleteError || validationMessage}
           </p>
         )}
       </form>
 
       <div className="mt-4 flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+        {initialEvent && (
+          <button
+            className="btn w-full rounded-xl border-rose-200 bg-white px-5 text-sm font-semibold text-rose-600 hover:border-rose-300 hover:bg-rose-50 sm:mr-auto sm:w-auto"
+            disabled={deleting}
+            onClick={handleDelete}
+            type="button"
+          >
+            {deleting ? 'Eliminando...' : 'Eliminar'}
+          </button>
+        )}
         {closeAction}
         <button className="btn w-full rounded-xl border-0 bg-indigo-600 px-5 text-sm font-semibold text-white shadow-md shadow-indigo-600/20 hover:bg-indigo-700 sm:w-auto" form="calendar-event-form" type="submit">
-          Guardar
+          {initialEvent ? 'Guardar cambios' : 'Guardar'}
         </button>
       </div>
     </>

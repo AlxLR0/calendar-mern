@@ -27,8 +27,10 @@ const localizer = dateFnsLocalizer({
 export const CalendarPage = () => {
   const [calendarView, setCalendarView] = useState('month')
   const [calendarDate, setCalendarDate] = useState(() => new Date())
+  const [activeEvent, setActiveEvent] = useState(null)
+  const [formKey, setFormKey] = useState(0)
   const calendarModalRef = useRef(null)
-  const { events, loadError, createEvent } = useCalendarEvents()
+  const { events, loadError, createEvent, updateEvent, deleteEvent } = useCalendarEvents()
 
   const eventStyleGetter = (event) => ({
     style: {
@@ -41,16 +43,30 @@ export const CalendarPage = () => {
   })
 
 
-  const onDoubleClick = (event)=>{
-    console.log({doubleClick: event});
+  const openNewEvent = () => {
+    setActiveEvent(null)
+    setFormKey((key) => key + 1)
+    calendarModalRef.current?.showModal()
   }
 
-  const onSelected = (event) =>{
-    console.log({click: event});
+  const openEventForEditing = (event) => {
+    setActiveEvent(event)
+    setFormKey((key) => key + 1)
+    calendarModalRef.current?.showModal()
   }
 
   const handleSaveEvent = async (eventData) => {
-    await createEvent(eventData)
+    if (activeEvent) {
+      await updateEvent(activeEvent._id, eventData)
+    } else {
+      await createEvent(eventData)
+    }
+
+    calendarModalRef.current?.close()
+  }
+
+  const handleDeleteEvent = async (eventId) => {
+    await deleteEvent(eventId)
     calendarModalRef.current?.close()
   }
 
@@ -69,7 +85,7 @@ export const CalendarPage = () => {
             </div>
             <button
               className="cursor-pointer group inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition duration-200 hover:-translate-y-0.5 hover:bg-indigo-700 hover:shadow-indigo-600/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 active:translate-y-0 sm:w-auto"
-              onClick={() => calendarModalRef.current?.showModal()}
+              onClick={openNewEvent}
               type="button"
             >
               <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-4 transition-transform group-hover:rotate-90">
@@ -104,13 +120,19 @@ export const CalendarPage = () => {
               endAccessor="end"
               view={calendarView}
               views={views}
-              onDoubleClickEvent={onDoubleClick}
-              onSelectEvent={onSelected}
+              onSelectEvent={openEventForEditing}
             />
           </section>
         </div>
       </main>
-      <CalendarModal dialogRef={calendarModalRef} onSave={handleSaveEvent} />
+      <CalendarModal
+        dialogRef={calendarModalRef}
+        formKey={formKey}
+        initialEvent={activeEvent}
+        onClose={() => setActiveEvent(null)}
+        onDelete={handleDeleteEvent}
+        onSave={handleSaveEvent}
+      />
     </div>
   )
 }

@@ -36,6 +36,14 @@ const readStoredEvents = () => {
   })
 }
 
+const writeStoredEvents = (events) => {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(events))
+  } catch {
+    throw new Error('No se pudieron guardar los eventos en este navegador.')
+  }
+}
+
 export const calendarEventRepository = {
   async getAll() {
     return readStoredEvents()
@@ -52,12 +60,40 @@ export const calendarEventRepository = {
     }
     const events = readStoredEvents()
 
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([...events, event]))
-    } catch {
-      throw new Error('No se pudo guardar el evento en este navegador.')
+    writeStoredEvents([...events, event])
+    return event
+  },
+
+  async update(id, eventData) {
+    const events = readStoredEvents()
+    const eventIndex = events.findIndex((event) => event._id === id)
+
+    if (eventIndex === -1) {
+      throw new Error('No se encontró el evento que intentas actualizar.')
     }
 
-    return event
+    const updatedEvent = {
+      ...events[eventIndex],
+      ...eventData,
+      _id: id,
+      start: new Date(eventData.start),
+      end: new Date(eventData.end),
+    }
+    const updatedEvents = [...events]
+    updatedEvents[eventIndex] = updatedEvent
+    writeStoredEvents(updatedEvents)
+
+    return updatedEvent
+  },
+
+  async delete(id) {
+    const events = readStoredEvents()
+    const remainingEvents = events.filter((event) => event._id !== id)
+
+    if (remainingEvents.length === events.length) {
+      throw new Error('No se encontró el evento que intentas eliminar.')
+    }
+
+    writeStoredEvents(remainingEvents)
   },
 }

@@ -1,12 +1,29 @@
 import { useState } from 'react'
 
-export const useCalendarEventForm = (onSave) => {
-  const [title, setTitle] = useState('')
-  const [startDate, setStartDate] = useState('')
-  const [startTime, setStartTime] = useState('')
-  const [endDate, setEndDate] = useState('')
-  const [endTime, setEndTime] = useState('')
-  const [notes, setNotes] = useState('')
+const toLocalDateValue = (date) => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+
+  return `${year}-${month}-${day}`
+}
+
+const toLocalTimeValue = (date) => {
+  const hours = String(date.getHours()).padStart(2, '0')
+  const minutes = String(date.getMinutes()).padStart(2, '0')
+
+  return `${hours}:${minutes}`
+}
+
+export const useCalendarEventForm = (onSave, initialEvent) => {
+  const start = initialEvent ? new Date(initialEvent.start) : null
+  const end = initialEvent ? new Date(initialEvent.end) : null
+  const [title, setTitle] = useState(initialEvent?.title ?? '')
+  const [startDate, setStartDate] = useState(start ? toLocalDateValue(start) : '')
+  const [startTime, setStartTime] = useState(start ? toLocalTimeValue(start) : '')
+  const [endDate, setEndDate] = useState(end ? toLocalDateValue(end) : '')
+  const [endTime, setEndTime] = useState(end ? toLocalTimeValue(end) : '')
+  const [notes, setNotes] = useState(initialEvent?.notes ?? '')
   const [titleTouched, setTitleTouched] = useState(false)
   const [touchedFields, setTouchedFields] = useState({})
   const [validationMessage, setValidationMessage] = useState('')
