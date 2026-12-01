@@ -1,6 +1,6 @@
 .rbc-calendar {
-  min-height: 420px;
-  height: clamp(420px, calc(100svh - 340px), 760px);
+  min-height: 550px;
+  height: clamp(550px, calc(100svh - 260px), 800px);
   color: #334155;
   font-family: inherit;
 }
@@ -140,11 +140,6 @@
 }
 
 @media (min-width: 640px) {
-  .rbc-calendar {
-    min-height: 420px;
-    height: clamp(420px, calc(100svh - 340px), 760px);
-  }
-
   .rbc-month-view,
   .rbc-time-view,
   .rbc-agenda-view {

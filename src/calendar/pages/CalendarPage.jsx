@@ -9,6 +9,8 @@ import { CalendarEvent } from '../components/CalendarEvent'
 import { CalendarModal } from '../components/calendarModal'
 import { Navbar } from '../'
 import { useCalendarEvents } from '../../hooks/useCalendarEvents'
+import { useToast } from '../../hooks/useToast'
+import { ToastViewport } from '../../components/ToastViewport'
 
 const views = ['month', 'week', 'day', 'agenda']
 
@@ -31,6 +33,9 @@ export const CalendarPage = () => {
   const [formKey, setFormKey] = useState(0)
   const calendarModalRef = useRef(null)
   const { events, loadError, createEvent, updateEvent, deleteEvent } = useCalendarEvents()
+  const { toasts, showToast, dismissToast } = useToast()
+  const errorToasts = toasts.filter((toast) => toast.type === 'error')
+  const pageToasts = toasts.filter((toast) => toast.type !== 'error')
 
   const eventStyleGetter = (event) => ({
     style: {
@@ -56,18 +61,40 @@ export const CalendarPage = () => {
   }
 
   const handleSaveEvent = async (eventData) => {
-    if (activeEvent) {
-      await updateEvent(activeEvent._id, eventData)
-    } else {
-      await createEvent(eventData)
-    }
+    try {
+      if (activeEvent) {
+        await updateEvent(activeEvent._id, eventData)
+        showToast({ type: 'success', message: 'Cambios guardados correctamente.' })
+      } else {
+        await createEvent(eventData)
+        showToast({ type: 'success', message: 'Evento creado correctamente.' })
+      }
 
-    calendarModalRef.current?.close()
+      calendarModalRef.current?.close()
+    } catch (error) {
+      showToast({
+        type: 'error',
+        message: error instanceof Error
+          ? `No se pudo guardar el evento: ${error.message}`
+          : 'No se pudo guardar el evento.',
+      })
+      throw error
+    }
   }
 
   const handleDeleteEvent = async (eventId) => {
-    await deleteEvent(eventId)
-    calendarModalRef.current?.close()
+    try {
+      await deleteEvent(eventId)
+      showToast({ type: 'success', message: 'Evento eliminado correctamente.' })
+      calendarModalRef.current?.close()
+    } catch (error) {
+      showToast({
+        type: 'error',
+        message: error instanceof Error
+          ? `No se pudo eliminar el evento: ${error.message}`
+          : 'No se pudo eliminar el evento.',
+      })
+    }
   }
 
 
@@ -127,12 +154,15 @@ export const CalendarPage = () => {
       </main>
       <CalendarModal
         dialogRef={calendarModalRef}
+        errorToasts={errorToasts}
         formKey={formKey}
         initialEvent={activeEvent}
         onClose={() => setActiveEvent(null)}
+        onDismissToast={dismissToast}
         onDelete={handleDeleteEvent}
         onSave={handleSaveEvent}
       />
+      <ToastViewport onDismiss={dismissToast} toasts={pageToasts} />
     </div>
   )
 }

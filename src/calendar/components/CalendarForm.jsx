@@ -34,6 +34,7 @@ export const CalendarForm = ({ closeAction, initialEvent, onDelete, onSave }) =>
     handleNotesChange,
     markFieldTouched,
   } = useCalendarEventForm(onSave, initialEvent)
+  const formErrorMessage = deleteError || (saveError ? '' : validationMessage)
 
   const handleDelete = async () => {
     if (!initialEvent || !window.confirm(`¿Eliminar "${initialEvent.title}"? Esta acción no se puede deshacer.`)) {
@@ -194,13 +195,13 @@ export const CalendarForm = ({ closeAction, initialEvent, onDelete, onSave }) =>
           />
         </div>
 
-        {(validationMessage || deleteError) && (
+        {formErrorMessage && (
           <p
             aria-live="polite"
-            className={`rounded-xl px-3.5 py-3 text-sm ${deleteError || saveError || invalidDateRange || invalidTimeRange || !startDate || !endDate ? 'bg-rose-50 text-rose-700' : 'bg-indigo-50 text-indigo-700'}`}
+            className={`rounded-xl px-3.5 py-3 text-sm ${deleteError || invalidDateRange || invalidTimeRange || !startDate || !endDate ? 'bg-rose-50 text-rose-700' : 'bg-indigo-50 text-indigo-700'}`}
             role="status"
           >
-            {deleteError || validationMessage}
+            {formErrorMessage}
           </p>
         )}
       </form>

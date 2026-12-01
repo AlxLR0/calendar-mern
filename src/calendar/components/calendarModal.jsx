@@ -1,10 +1,13 @@
 import { CalendarForm } from './CalendarForm'
+import { ModalToastViewport } from '../../components/ToastViewport'
 
 export const CalendarModal = ({
   dialogRef,
   formKey,
   initialEvent,
+  errorToasts,
   onClose,
+  onDismissToast,
   onDelete,
   onSave,
 }) => (
@@ -36,6 +39,8 @@ export const CalendarModal = ({
           ? 'Actualiza los datos del evento o elimínalo si ya no lo necesitas.'
           : 'Agrega un título, el horario y las notas de tu evento.'}
       </p>
+
+      <ModalToastViewport onDismiss={onDismissToast} toasts={errorToasts} />
 
       <CalendarForm
         key={formKey}
