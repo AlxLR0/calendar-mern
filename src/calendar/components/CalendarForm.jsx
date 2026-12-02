@@ -1,10 +1,7 @@
-import { useState } from 'react'
 import { CalendarDatePicker } from './CalendarDatePicker'
 import { useCalendarEventForm } from '../../hooks/useCalendarEventForm'
 
-export const CalendarForm = ({ closeAction, initialEvent, onDelete, onSave }) => {
-  const [deleteError, setDeleteError] = useState('')
-  const [deleting, setDeleting] = useState(false)
+export const CalendarForm = ({ closeAction, deleteButtonRef, initialEvent, onDeleteRequest, onSave }) => {
   const {
     title,
     startDate,
@@ -34,23 +31,11 @@ export const CalendarForm = ({ closeAction, initialEvent, onDelete, onSave }) =>
     handleNotesChange,
     markFieldTouched,
   } = useCalendarEventForm(onSave, initialEvent)
-  const formErrorMessage = deleteError || (saveError ? '' : validationMessage)
+  const formErrorMessage = saveError ? '' : validationMessage
 
-  const handleDelete = async () => {
-    if (!initialEvent || !window.confirm(`¿Eliminar "${initialEvent.title}"? Esta acción no se puede deshacer.`)) {
-      return
-    }
-
-    setDeleteError('')
-    setDeleting(true)
-    try {
-      await onDelete(initialEvent._id)
-    } catch (error) {
-      setDeleteError(
-        error instanceof Error ? `No se pudo eliminar el evento: ${error.message}` : 'No se pudo eliminar el evento.',
-      )
-    } finally {
-      setDeleting(false)
+  const handleDelete = () => {
+    if (initialEvent) {
+      onDeleteRequest()
     }
   }
 
@@ -198,7 +183,7 @@ export const CalendarForm = ({ closeAction, initialEvent, onDelete, onSave }) =>
         {formErrorMessage && (
           <p
             aria-live="polite"
-            className={`rounded-xl px-3.5 py-3 text-sm ${deleteError || invalidDateRange || invalidTimeRange || !startDate || !endDate ? 'bg-rose-50 text-rose-700' : 'bg-indigo-50 text-indigo-700'}`}
+            className={`rounded-xl px-3.5 py-3 text-sm ${invalidDateRange || invalidTimeRange || !startDate || !endDate ? 'bg-rose-50 text-rose-700' : 'bg-indigo-50 text-indigo-700'}`}
             role="status"
           >
             {formErrorMessage}
@@ -210,11 +195,11 @@ export const CalendarForm = ({ closeAction, initialEvent, onDelete, onSave }) =>
         {initialEvent && (
           <button
             className="btn w-full rounded-xl border-rose-200 bg-white px-5 text-sm font-semibold text-rose-600 hover:border-rose-300 hover:bg-rose-50 sm:mr-auto sm:w-auto"
-            disabled={deleting}
             onClick={handleDelete}
+            ref={deleteButtonRef}
             type="button"
           >
-            {deleting ? 'Eliminando...' : 'Eliminar'}
+            Eliminar
           </button>
         )}
         {closeAction}

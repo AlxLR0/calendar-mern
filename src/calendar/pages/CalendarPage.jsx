@@ -87,6 +87,7 @@ export const CalendarPage = () => {
       await deleteEvent(eventId)
       showToast({ type: 'success', message: 'Evento eliminado correctamente.' })
       calendarModalRef.current?.close()
+      return true
     } catch (error) {
       showToast({
         type: 'error',
@@ -94,6 +95,7 @@ export const CalendarPage = () => {
           ? `No se pudo eliminar el evento: ${error.message}`
           : 'No se pudo eliminar el evento.',
       })
+      return false
     }
   }
 
