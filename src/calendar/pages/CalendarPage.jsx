@@ -6,6 +6,7 @@ import { format, getDay, parse, startOfWeek } from 'date-fns'
 import { es } from 'date-fns/locale'
 import { CalendarToolbar } from '../components/CalendarToolbar'
 import { CalendarEvent } from '../components/CalendarEvent'
+import { CalendarAgendaEvent } from '../components/CalendarAgendaEvent'
 import { CalendarModal } from '../components/calendarModal'
 import { Navbar } from '../'
 import { useCalendarEvents } from '../../hooks/useCalendarEvents'
@@ -26,6 +27,14 @@ const localizer = dateFnsLocalizer({
   locales,
 })
 
+const agendaMessages = {
+  date: 'Fecha',
+  time: 'Horario',
+  event: 'Evento',
+  allDay: 'Todo el día',
+  noEventsInRange: 'No tienes eventos en este periodo.',
+}
+
 export const CalendarPage = () => {
   const [calendarView, setCalendarView] = useState('month')
   const [calendarDate, setCalendarDate] = useState(() => new Date())
@@ -37,15 +46,20 @@ export const CalendarPage = () => {
   const errorToasts = toasts.filter((toast) => toast.type === 'error')
   const pageToasts = toasts.filter((toast) => toast.type !== 'error')
 
-  const eventStyleGetter = (event) => ({
-    style: {
-      backgroundColor: event.bgColor,
-      border: 'none',
-      borderRadius: '6px',
-      color: '#fff',
-      padding: '2px 6px',
-    },
-  })
+  const eventStyleGetter = (event) => calendarView === 'agenda'
+    ? {
+        className: 'rbc-agenda-event-row',
+        style: { backgroundColor: 'transparent', border: 'none', color: 'inherit', padding: 0 },
+      }
+    : {
+        style: {
+          backgroundColor: event.bgColor,
+          border: 'none',
+          borderRadius: '6px',
+          color: '#fff',
+          padding: '2px 6px',
+        },
+      }
 
 
   const openNewEvent = () => {
@@ -137,10 +151,15 @@ export const CalendarPage = () => {
           <section aria-label="Calendario de eventos" className="rounded-2xl border border-slate-200/80 bg-white/90 p-3 shadow-[0_20px_60px_-35px_rgba(15,23,42,0.35)] backdrop-blur-sm sm:rounded-3xl sm:p-5 lg:p-6">
             <Calendar
               culture="es"
-              components={{ toolbar: CalendarToolbar, event: CalendarEvent }}
+              components={{
+                toolbar: CalendarToolbar,
+                event: CalendarEvent,
+                agenda: { event: CalendarAgendaEvent },
+              }}
               eventPropGetter={eventStyleGetter}
               eventIdAccessor="_id"
               events={events}
+              messages={calendarView === 'agenda' ? agendaMessages : undefined}
               date={calendarDate}
               localizer={localizer}
               onNavigate={setCalendarDate}
