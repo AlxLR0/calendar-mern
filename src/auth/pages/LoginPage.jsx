@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
+import { useAuth } from '../useAuth'
 import { AuthSidePanel } from './AuthSidePanel'
 
 const CalendarMark = () => (
@@ -29,10 +30,31 @@ const LockIcon = () => (
 export const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false)
   const [message, setMessage] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const { login, authError } = useAuth()
+  const navigate = useNavigate()
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
-    setMessage('El inicio de sesión todavía no está conectado al servidor.')
+    if (isSubmitting) {
+      return
+    }
+
+    const formData = new FormData(event.currentTarget)
+    setMessage('')
+    setIsSubmitting(true)
+
+    try {
+      await login({
+        email: formData.get('email'),
+        password: formData.get('password'),
+      })
+      navigate('/', { replace: true })
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'No se pudo iniciar sesión.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -123,15 +145,20 @@ export const LoginPage = () => {
               </label> */}
 
               <button
-                className="cursor-pointer group flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition duration-200 hover:-translate-y-0.5 hover:bg-indigo-700 hover:shadow-indigo-600/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 active:translate-y-0"
+                className="cursor-pointer group flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition duration-200 hover:-translate-y-0.5 hover:bg-indigo-700 hover:shadow-indigo-600/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 active:translate-y-0 disabled:cursor-wait disabled:opacity-70"
+                disabled={isSubmitting}
                 type="submit"
               >
-                Iniciar sesión
+                {isSubmitting ? 'Conectando...' : 'Iniciar sesión'}
                 <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-4 transition-transform group-hover:translate-x-0.5">
                   <path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </button>
-              {message && <p aria-live="polite" className="rounded-lg bg-indigo-50 px-3.5 py-3 text-sm text-indigo-700" role="status">{message}</p>}
+              {(message || authError) && (
+                <p aria-live="polite" className="rounded-lg bg-indigo-50 px-3.5 py-3 text-sm text-indigo-700" role="status">
+                  {message || authError}
+                </p>
+              )}
             </form>
 
             <p className="mt-6 text-center text-sm text-slate-500">

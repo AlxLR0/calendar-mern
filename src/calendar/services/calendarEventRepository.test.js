@@ -1,76 +1,123 @@
 import assert from 'node:assert/strict'
-import { afterEach, beforeEach, describe, it } from 'vitest'
+import { afterEach, beforeEach, describe, it, vi } from 'vitest'
 import { calendarEventRepository } from './calendarEventRepository.js'
 
 const storage = new Map()
+const session = { token: 'test-token', uid: 'user-1', name: 'Alex' }
+
+const response = (payload, status = 200) => ({
+  ok: status >= 200 && status < 300,
+  status,
+  text: async () => JSON.stringify(payload),
+})
 
 describe('calendarEventRepository', () => {
   beforeEach(() => {
     storage.clear()
+    storage.set('dayflow.auth', JSON.stringify(session))
     globalThis.localStorage = {
       getItem: (key) => storage.get(key) ?? null,
       setItem: (key, value) => storage.set(key, value),
+      removeItem: (key) => storage.delete(key),
     }
+    vi.stubEnv('VITE_API_URL', 'https://api.example.test/api')
   })
 
   afterEach(() => {
     delete globalThis.localStorage
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
   })
 
-  it('creates an event with an id and demo user and reloads it', async () => {
-    const createdEvent = await calendarEventRepository.create({
+  it('loads only owned events and normalizes ids, dates, and default color', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response({
+      ok: true,
+      eventos: [{
+        id: 'event-1',
+        title: 'Reunión',
+        notes: 'Preparar agenda',
+        start: '2026-11-30T16:30:00.000Z',
+        end: '2026-11-30T17:30:00.000Z',
+        user: { _id: 'user-1', name: 'Alex' },
+      }],
+    })))
+
+    const [event] = await calendarEventRepository.getAll()
+    const [, options] = fetch.mock.calls[0]
+
+    assert.equal(fetch.mock.calls[0][0], 'https://api.example.test/api/events')
+    assert.equal(options.headers['x-token'], session.token)
+    assert.equal(event._id, 'event-1')
+    assert.ok(event.start instanceof Date)
+    assert.ok(event.end instanceof Date)
+    assert.equal(event.bgColor, '#4f46e5')
+    assert.equal(event.user.name, 'Alex')
+  })
+
+  it('does not display events returned for another user', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response({
+      ok: true,
+      eventos: [{
+        id: 'event-2',
+        title: 'Privado',
+        start: '2026-11-30T16:30:00.000Z',
+        end: '2026-11-30T17:30:00.000Z',
+        user: { _id: 'user-2', name: 'Otra cuenta' },
+      }],
+    })))
+
+    await assert.rejects(
+      calendarEventRepository.getAll(),
+      /eventos de otras cuentas/,
+    )
+  })
+
+  it('uses the backend response keys and ISO dates for create and update', async () => {
+    const eventData = {
+      title: 'Reunión',
+      notes: 'Preparar agenda',
+      start: new Date('2026-11-30T16:30:00.000Z'),
+      end: new Date('2026-11-30T17:30:00.000Z'),
+    }
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(response({
+        ok: true,
+        evento: { id: 'event-1', ...eventData, user: 'user-1' },
+      }))
+      .mockResolvedValueOnce(response({
+        ok: true,
+        event: { id: 'event-1', ...eventData, title: 'Actualizado', user: 'user-1' },
+      })))
+
+    const createdEvent = await calendarEventRepository.create(eventData)
+    const updatedEvent = await calendarEventRepository.update('event-1', {
+      ...eventData,
+      title: 'Actualizado',
+    })
+    const [, createOptions] = fetch.mock.calls[0]
+    const [, updateOptions] = fetch.mock.calls[1]
+
+    assert.equal(createdEvent._id, 'event-1')
+    assert.equal(updatedEvent.title, 'Actualizado')
+    assert.deepEqual(JSON.parse(createOptions.body), {
       title: 'Reunión',
       notes: 'Preparar agenda',
       start: '2026-11-30T16:30:00.000Z',
       end: '2026-11-30T17:30:00.000Z',
     })
-
-    const [reloadedEvent] = await calendarEventRepository.getAll()
-
-    assert.ok(createdEvent._id)
-    assert.equal(createdEvent.user.name, 'AlX')
-    assert.equal(reloadedEvent._id, createdEvent._id)
-    assert.equal(reloadedEvent.title, 'Reunión')
-    assert.ok(reloadedEvent.start instanceof Date)
-    assert.ok(reloadedEvent.end instanceof Date)
+    assert.equal(fetch.mock.calls[0][0], 'https://api.example.test/api/events')
+    assert.equal(fetch.mock.calls[1][0], 'https://api.example.test/api/events/event-1')
+    assert.equal(updateOptions.method, 'PUT')
   })
 
-  it('updates an event without changing its id or owner', async () => {
-    const createdEvent = await calendarEventRepository.create({
-      title: 'Reunión',
-      notes: '',
-      start: '2026-11-30T16:30:00.000Z',
-      end: '2026-11-30T17:30:00.000Z',
-    })
+  it('deletes an event using the authenticated token', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response({ ok: true })))
 
-    const updatedEvent = await calendarEventRepository.update(createdEvent._id, {
-      title: 'Reunión actualizada',
-      notes: 'Sala 2',
-      start: '2026-12-01T16:30:00.000Z',
-      end: '2026-12-01T17:30:00.000Z',
-    })
+    await calendarEventRepository.delete('event-1')
+    const [url, options] = fetch.mock.calls[0]
 
-    assert.equal(updatedEvent._id, createdEvent._id)
-    assert.deepEqual(updatedEvent.user, createdEvent.user)
-    assert.equal(updatedEvent.title, 'Reunión actualizada')
-    assert.equal(updatedEvent.notes, 'Sala 2')
-    assert.equal((await calendarEventRepository.getAll()).length, 1)
-  })
-
-  it('deletes an event and reports a missing event', async () => {
-    const createdEvent = await calendarEventRepository.create({
-      title: 'Reunión',
-      notes: '',
-      start: '2026-11-30T16:30:00.000Z',
-      end: '2026-11-30T17:30:00.000Z',
-    })
-
-    await calendarEventRepository.delete(createdEvent._id)
-
-    assert.deepEqual(await calendarEventRepository.getAll(), [])
-    await assert.rejects(
-      calendarEventRepository.delete(createdEvent._id),
-      /No se encontró el evento que intentas eliminar/,
-    )
+    assert.equal(url, 'https://api.example.test/api/events/event-1')
+    assert.equal(options.method, 'DELETE')
+    assert.equal(options.headers['x-token'], session.token)
   })
 })

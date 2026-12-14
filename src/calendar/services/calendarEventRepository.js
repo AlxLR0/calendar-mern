@@ -1,99 +1,121 @@
-const STORAGE_KEY = 'dayflow.calendar.events'
-const DEMO_USER = {
-  _id: 'user-demo-123',
-  name: 'AlX',
+import { apiRequest } from '../../api/apiClient'
+import { authService } from '../../auth/services/authService'
+
+const DEFAULT_EVENT_COLOR = '#4f46e5'
+
+const getSession = () => {
+  const session = authService.getStoredSession()
+  if (!session) {
+    throw new Error('Inicia sesión para consultar tus eventos.')
+  }
+
+  return session
 }
 
-const readStoredEvents = () => {
-  const storedEvents = localStorage.getItem(STORAGE_KEY)
-  if (!storedEvents) {
-    return []
+const normalizeEvent = (event) => {
+  if (!event || typeof event.title !== 'string') {
+    throw new Error('El servidor devolvió un evento con formato inválido.')
   }
 
-  let parsedEvents
-  try {
-    parsedEvents = JSON.parse(storedEvents)
-  } catch {
-    throw new Error('Los eventos guardados no tienen un formato válido.')
+  const id = event.id ?? event._id
+  const start = new Date(event.start)
+  const end = new Date(event.end)
+  if (
+    typeof id !== 'string' ||
+    Number.isNaN(start.getTime()) ||
+    Number.isNaN(end.getTime())
+  ) {
+    throw new Error('El servidor devolvió un evento con formato inválido.')
   }
 
-  if (!Array.isArray(parsedEvents)) {
-    throw new Error('Los eventos guardados no tienen un formato válido.')
+  const user = typeof event.user === 'string'
+    ? { _id: event.user, name: '' }
+    : event.user
+
+  return {
+    ...event,
+    _id: id,
+    start,
+    end,
+    notes: typeof event.notes === 'string' ? event.notes : '',
+    bgColor: typeof event.bgColor === 'string' ? event.bgColor : DEFAULT_EVENT_COLOR,
+    user: user && typeof user === 'object'
+      ? { ...user, _id: user._id ?? user.id, name: user.name ?? '' }
+      : null,
   }
-
-  return parsedEvents.map((event) => {
-    if (!event || typeof event.title !== 'string' || typeof event._id !== 'string') {
-      throw new Error('Los eventos guardados no tienen un formato válido.')
-    }
-
-    const start = new Date(event.start)
-    const end = new Date(event.end)
-    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
-      throw new Error('Los eventos guardados no tienen un formato válido.')
-    }
-
-    return { ...event, start, end }
-  })
 }
 
-const writeStoredEvents = (events) => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(events))
-  } catch {
-    throw new Error('No se pudieron guardar los eventos en este navegador.')
+const toIsoDate = (value) => {
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) {
+    throw new Error('La fecha del evento no es válida.')
+  }
+
+  return date.toISOString()
+}
+
+const serializeEvent = ({ title, notes, start, end }) => ({
+  title,
+  notes: notes ?? '',
+  start: toIsoDate(start),
+  end: toIsoDate(end),
+})
+
+const assertOwnedEvents = (events, uid) => {
+  const hasUnverifiedOwner = events.some((event) => event.user?._id !== uid)
+  if (hasUnverifiedOwner) {
+    throw new Error(
+      'El servidor devolvió eventos de otras cuentas o sin propietario verificable. No se mostrarán. GET /events debe filtrar por el usuario autenticado.',
+    )
   }
 }
 
 export const calendarEventRepository = {
   async getAll() {
-    return readStoredEvents()
+    const session = getSession()
+    const response = await apiRequest('/events', { token: session.token })
+    if (!Array.isArray(response?.eventos)) {
+      throw new Error('El servidor devolvió una lista de eventos inválida.')
+    }
+
+    const events = response.eventos.map(normalizeEvent)
+    assertOwnedEvents(events, session.uid)
+    return events
   },
 
   async create(eventData) {
-    const event = {
-      _id: globalThis.crypto.randomUUID(),
-      ...eventData,
-      start: new Date(eventData.start),
-      end: new Date(eventData.end),
-      bgColor: '#4f46e5',
-      user: DEMO_USER,
+    const session = getSession()
+    const response = await apiRequest('/events', {
+      method: 'POST',
+      token: session.token,
+      body: serializeEvent(eventData),
+    })
+    if (!response?.evento) {
+      throw new Error('El servidor no devolvió el evento creado.')
     }
-    const events = readStoredEvents()
 
-    writeStoredEvents([...events, event])
-    return event
+    return normalizeEvent(response.evento)
   },
 
   async update(id, eventData) {
-    const events = readStoredEvents()
-    const eventIndex = events.findIndex((event) => event._id === id)
-
-    if (eventIndex === -1) {
-      throw new Error('No se encontró el evento que intentas actualizar.')
+    const session = getSession()
+    const response = await apiRequest(`/events/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      token: session.token,
+      body: serializeEvent(eventData),
+    })
+    if (!response?.event) {
+      throw new Error('El servidor no devolvió el evento actualizado.')
     }
 
-    const updatedEvent = {
-      ...events[eventIndex],
-      ...eventData,
-      _id: id,
-      start: new Date(eventData.start),
-      end: new Date(eventData.end),
-    }
-    const updatedEvents = [...events]
-    updatedEvents[eventIndex] = updatedEvent
-    writeStoredEvents(updatedEvents)
-
-    return updatedEvent
+    return normalizeEvent(response.event)
   },
 
   async delete(id) {
-    const events = readStoredEvents()
-    const remainingEvents = events.filter((event) => event._id !== id)
-
-    if (remainingEvents.length === events.length) {
-      throw new Error('No se encontró el evento que intentas eliminar.')
-    }
-
-    writeStoredEvents(remainingEvents)
+    const session = getSession()
+    await apiRequest(`/events/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      token: session.token,
+    })
   },
 }

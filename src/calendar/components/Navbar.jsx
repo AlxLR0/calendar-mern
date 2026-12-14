@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
+import { useAuth } from '../../auth/useAuth'
 
 const CalendarIcon = () => (
   <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-5">
@@ -26,6 +27,13 @@ const MenuIcon = ({ open }) => (
 
 export const Navbar = () => {
   const [menuOpen, setMenuOpen] = useState(false)
+  const { logout } = useAuth()
+  const navigate = useNavigate()
+
+  const handleLogout = () => {
+    logout()
+    navigate('/auth/login', { replace: true })
+  }
 
   return (
     <header className="sticky top-0 z-50 px-3 pt-3 sm:px-5 sm:pt-4">
@@ -57,13 +65,14 @@ export const Navbar = () => {
         </div>
 
         <div className="hidden md:block">
-          <Link
+          <button
             className="flex items-center gap-2 rounded-xl border border-slate-200/80 bg-white/80 px-3.5 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-            to="/auth/login"
+            onClick={handleLogout}
+            type="button"
           >
             <LogoutIcon />
             Cerrar sesion
-          </Link>
+          </button>
         </div>
 
         <button
@@ -96,14 +105,17 @@ export const Navbar = () => {
               Preferencias
             </button>
             <div className="my-2 border-t border-slate-200/80" />
-            <Link
+            <button
               className="flex items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
-              onClick={() => setMenuOpen(false)}
-              to="/auth/login"
+              onClick={() => {
+                setMenuOpen(false)
+                handleLogout()
+              }}
+              type="button"
             >
               <LogoutIcon />
               Cerrar sesion
-            </Link>
+            </button>
           </div>
         )}
       </nav>

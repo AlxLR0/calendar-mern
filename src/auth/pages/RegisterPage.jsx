@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
+import { useAuth } from '../useAuth'
 import { AuthSidePanel } from './AuthSidePanel'
 
 const CalendarMark = () => (
@@ -37,9 +38,15 @@ export const RegisterPage = () => {
   const [showPassword, setShowPassword] = useState(false)
   const [showRepeatPassword, setShowRepeatPassword] = useState(false)
   const [message, setMessage] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const { register, authError } = useAuth()
+  const navigate = useNavigate()
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault()
+    if (isSubmitting) {
+      return
+    }
 
     const formData = new FormData(event.currentTarget)
     const password = formData.get('password')
@@ -50,7 +57,21 @@ export const RegisterPage = () => {
       return
     }
 
-    setMessage('El registro todavía no está conectado al servidor.')
+    setMessage('')
+    setIsSubmitting(true)
+
+    try {
+      await register({
+        name: formData.get('name'),
+        email: formData.get('email'),
+        password,
+      })
+      navigate('/', { replace: true })
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'No se pudo crear la cuenta.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const PasswordVisibilityButton = ({ visible, onToggle, label }) => (
@@ -176,15 +197,20 @@ export const RegisterPage = () => {
               </div>
 
               <button
-                className="cursor-pointer group flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition duration-200 hover:-translate-y-0.5 hover:bg-indigo-700 hover:shadow-indigo-600/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 active:translate-y-0"
+                className="cursor-pointer group flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-indigo-600/20 transition duration-200 hover:-translate-y-0.5 hover:bg-indigo-700 hover:shadow-indigo-600/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 active:translate-y-0 disabled:cursor-wait disabled:opacity-70"
+                disabled={isSubmitting}
                 type="submit"
               >
-                Crear cuenta
+                {isSubmitting ? 'Creando cuenta...' : 'Crear cuenta'}
                 <svg aria-hidden="true" viewBox="0 0 20 20" fill="none" className="size-4 transition-transform group-hover:translate-x-0.5">
                   <path d="M4 10h12m-5-5 5 5-5 5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </button>
-              {message && <p aria-live="polite" className="rounded-lg bg-indigo-50 px-3.5 py-3 text-sm text-indigo-700" role="status">{message}</p>}
+              {(message || authError) && (
+                <p aria-live="polite" className="rounded-lg bg-indigo-50 px-3.5 py-3 text-sm text-indigo-700" role="status">
+                  {message || authError}
+                </p>
+              )}
             </form>
 
             <p className="mt-6 text-center text-sm text-slate-500">
