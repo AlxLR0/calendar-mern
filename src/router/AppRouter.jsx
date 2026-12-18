@@ -2,6 +2,7 @@ import { Navigate, Route, Routes } from 'react-router'
 import { LoginPage, RegisterPage } from '../auth'
 import { CalendarPage } from '../calendar'
 import { useAuth } from '../auth/useAuth'
+import { ProfilePage } from '../profile'
 
 export const AppRouter = () => {
   const { authStatus } = useAuth()
@@ -31,6 +32,14 @@ export const AppRouter = () => {
           ? loadingMessage
           : authStatus === 'authenticated'
             ? <CalendarPage />
+            : <Navigate to="/auth/login" replace />}
+      />
+      <Route
+        path="/profile"
+        element={authStatus === 'checking'
+          ? loadingMessage
+          : authStatus === 'authenticated'
+            ? <ProfilePage />
             : <Navigate to="/auth/login" replace />}
       />
       <Route path="*" element={<Navigate to="/" replace />} />
